@@ -20,6 +20,9 @@ const SalesRepSettlements = () => {
     const [settlements, setSettlements] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState('0'); // '0' for Pending, '1' for Settled, 'ALL' for All
+    const [dateFilter, setDateFilter] = useState('2_MONTHS'); // Default: Last 2 Months
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
@@ -35,15 +38,29 @@ const SalesRepSettlements = () => {
     const isStaff = roles.some(role => role.toLowerCase() === 'staff');
     const canSettle = isAdmin || isStaff;
 
+    // Debounce search input to avoid hitting API on every keystroke
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+        }, 300);
+        return () => clearTimeout(handler);
+    }, [searchTerm]);
+
     useEffect(() => {
         fetchData();
-    }, []);
+    }, [debouncedSearchTerm, statusFilter, dateFilter]);
 
     const fetchData = async () => {
         setIsLoading(true);
         try {
-            const res = await api.get('/sales-rep-settlements');
+            const params = {};
+            if (debouncedSearchTerm.trim()) params.search = debouncedSearchTerm.trim();
+            if (statusFilter !== 'ALL') params.status = statusFilter;
+            if (dateFilter) params.dateFilter = dateFilter;
+
+            const res = await api.get('/sales-rep-settlements', { params });
             setSettlements(res.data);
+            setCurrentPage(1);
         } catch (error) {
             console.error('Fetch Data Error:', error);
             showNotification(`Failed to load settlements: ${error.message}`, 'error');
@@ -379,9 +396,6 @@ const SalesRepSettlements = () => {
         }, 500);
     };
 
-    const [statusFilter, setStatusFilter] = useState('0'); // '0' for Pending, '1' for Settled, 'ALL' for All
-    const [dateFilter, setDateFilter] = useState('ALL'); // 'ALL' or 'TODAY'
-
     const getStatusBadge = (status) => {
         switch (status) {
             case 0: return <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg text-xs font-bold">Pending</span>;
@@ -390,22 +404,7 @@ const SalesRepSettlements = () => {
         }
     };
 
-    const filteredData = settlements.filter(item => {
-        const matchesSearch = searchTerm === '' ||
-            (item.SR_NAME || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.SETTLE_ID.toString().includes(searchTerm);
-
-        const matchesStatus = statusFilter === 'ALL' || item.STATUS?.toString() === statusFilter;
-
-        let matchesDate = true;
-        if (dateFilter === 'TODAY') {
-            const itemDate = new Date(item.SETTLE_DATE).setHours(0, 0, 0, 0);
-            const today = new Date().setHours(0, 0, 0, 0);
-            matchesDate = itemDate === today;
-        }
-
-        return matchesSearch && matchesStatus && matchesDate;
-    });
+    const filteredData = settlements;
 
     const paginatedData = filteredData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
@@ -442,8 +441,10 @@ const SalesRepSettlements = () => {
                     value={dateFilter}
                     onChange={(e) => setDateFilter(e.target.value)}
                     className="bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2.5 px-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold">
-                    <option value="ALL">All Time</option>
+                    <option value="2_MONTHS">Last 2 Months</option>
                     <option value="TODAY">Today Only</option>
+                    <option value="30_DAYS">Last 30 Days</option>
+                    <option value="ALL">All Time</option>
                 </select>
             </div>
 
