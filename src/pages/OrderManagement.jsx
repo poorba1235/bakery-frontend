@@ -330,6 +330,8 @@ const OrderManagement = () => {
     const [isPrevewing, setIsPreviewing] = useState(false);
     const [previewError, setPreviewError] = useState(null);
 
+    const isFirstRender = useRef(true);
+
     useEffect(() => {
         fetchInitialData();
     }, []);
@@ -338,11 +340,34 @@ const OrderManagement = () => {
         setCurrentPage(1);
     }, [searchTerm, activeTab]);
 
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+        const delayDebounceFn = setTimeout(() => {
+            fetchOrders(searchTerm);
+        }, 300);
+
+        return () => clearTimeout(delayDebounceFn);
+    }, [searchTerm]);
+
+    const fetchOrders = async (search = '') => {
+        try {
+            const res = await api.get('/orders', {
+                params: { search: search.trim() }
+            });
+            setOrders(res.data);
+        } catch (error) {
+            console.error('Failed to load orders', error);
+        }
+    };
+
     const fetchInitialData = async () => {
         setIsLoading(true);
         try {
             const [orderRes, prodRes, locRes, rmRes] = await Promise.all([
-                api.get('/orders'),
+                api.get('/orders', { params: { search: searchTerm.trim() } }),
                 api.get('/product/order-items'),
                 api.get('/warehouse/locations'),
                 api.get('/raw-material')
@@ -738,12 +763,6 @@ const OrderManagement = () => {
 
     const filteredOrders = orders
         .filter(o => {
-            const matchesSearch =
-                o.OR_NO?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                o.OR_REFFERENCE?.toLowerCase().includes(searchTerm.toLowerCase());
-
-            if (!matchesSearch) return false;
-
             if (activeTab === 'history') {
                 return parseInt(o.OR_STATUS) === 2;
             } else {

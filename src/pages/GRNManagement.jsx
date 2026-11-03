@@ -117,6 +117,8 @@ const GRNManagement = () => {
     const [packetSize, setPacketSize] = useState('');
     const selectedMaterial = (rawMaterials || []).find(m => String(m.RM_ID) === String(newItem?.TD_MATERIAL_ID)) || null;
 
+    const isFirstRender = useRef(true);
+
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, activeTab]);
@@ -125,11 +127,34 @@ const GRNManagement = () => {
         fetchInitialData();
     }, []);
 
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+        const delayDebounceFn = setTimeout(() => {
+            fetchGRNs(searchTerm);
+        }, 300);
+
+        return () => clearTimeout(delayDebounceFn);
+    }, [searchTerm]);
+
+    const fetchGRNs = async (search = '') => {
+        try {
+            const res = await api.get('/inventory/grn', {
+                params: { search: search.trim() }
+            });
+            setGrns(res.data);
+        } catch (error) {
+            console.error('Failed to load GRNs', error);
+        }
+    };
+
     const fetchInitialData = async () => {
         setIsLoading(true);
         try {
             const [grnRes, supRes, rmRes, locRes] = await Promise.all([
-                api.get('/inventory/grn'),
+                api.get('/inventory/grn', { params: { search: searchTerm.trim() } }),
                 api.get('/suppliers'),
                 api.get('/raw-material'),
                 api.get('/warehouse/locations')
@@ -195,40 +220,27 @@ const GRNManagement = () => {
             return;
         }
 
-        // 6. Check Dates for non-exempt items
-        if (!isDateExempt) {
-            if (!TD_MANUFACTURE_DATE) {
-                showNotification('Manufacture Date is required', 'error');
-                return;
-            }
-            if (!TD_EXP_DATE) {
-                showNotification('Expiry Date is required', 'error');
-                return;
-            }
+        // 6. Optional Dates Validation (if provided)
+        const todayStr = formatDateForInput(new Date());
+        const mfgDateStr = TD_MANUFACTURE_DATE;
+        const expDateStr = TD_EXP_DATE;
+
+        // Manufacture Date Check (Must be today or past if provided)
+        if (mfgDateStr && mfgDateStr > todayStr) {
+            showNotification('Manufacture date cannot be in the future', 'error');
+            return;
         }
 
-        if (!isDateExempt) {
-            const todayStr = formatDateForInput(new Date());
-            const mfgDateStr = TD_MANUFACTURE_DATE;
-            const expDateStr = TD_EXP_DATE;
+        // Expiry Date Check (Must be after today if provided)
+        if (expDateStr && expDateStr <= todayStr) {
+            showNotification('Expiry date must be in the future', 'error');
+            return;
+        }
 
-            // 3. Manufacture Date Check (Must be today or past)
-            if (mfgDateStr > todayStr) {
-                showNotification('Manufacture date cannot be in the future', 'error');
-                return;
-            }
-
-            // 4. Expiry Date Check (Must be after today)
-            if (expDateStr <= todayStr) {
-                showNotification('Expiry date must be in the future', 'error');
-                return;
-            }
-
-            // 5. Logical Sequence Check
-            if (expDateStr <= mfgDateStr) {
-                showNotification('Expiry date must be after Manufacture date', 'error');
-                return;
-            }
+        // Logical Sequence Check (if both provided)
+        if (mfgDateStr && expDateStr && expDateStr <= mfgDateStr) {
+            showNotification('Expiry date must be after Manufacture date', 'error');
+            return;
         }
 
         const material = rawMaterials.find(m => m.RM_ID === parseInt(TD_MATERIAL_ID));
@@ -236,8 +248,8 @@ const GRNManagement = () => {
 
         const itemData = {
             ...newItem,
-            TD_EXP_DATE: isDateExempt ? (TD_EXP_DATE || '') : TD_EXP_DATE,
-            TD_MANUFACTURE_DATE: isDateExempt ? (TD_MANUFACTURE_DATE || '') : TD_MANUFACTURE_DATE,
+            TD_EXP_DATE: TD_EXP_DATE || '',
+            TD_MANUFACTURE_DATE: TD_MANUFACTURE_DATE || '',
             TD_UNIT: material?.RM_UNIT || 'Unit',
             material_name: material?.RM_NAME,
             material_name_sinhala: material?.RM_NAME_SINHALA,
@@ -518,13 +530,6 @@ const GRNManagement = () => {
 
     const filteredGRNs = grns
         .filter(g => {
-            const matchesSearch =
-                g.TH_SEQ_NO?.toString().toLowerCase().includes(searchTerm.toLowerCase()) ||
-                g.supplier_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                g.TH_REFERENCE?.toLowerCase().includes(searchTerm.toLowerCase());
-
-            if (!matchesSearch) return false;
-
             if (activeTab === 'history') {
                 return parseInt(g.TH_STATUS) === 2;
             } else {
@@ -967,7 +972,7 @@ const GRNManagement = () => {
                                                 {(selectedMaterial?.RM_MATERIAL_TYPE !== 'Packaging' && selectedMaterial?.RM_MATERIAL_TYPE !== 'Chemical') && (
                                                     <>
                                                         <div className="space-y-1">
-                                                            <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Manufacture Date</label>
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Manufacture Date <span className="text-[9px] font-normal text-slate-400 lowercase">(optional)</span></label>
                                                             <input
                                                                 type="date"
                                                                 max={formatDateForInput(new Date())}
@@ -977,7 +982,7 @@ const GRNManagement = () => {
                                                             />
                                                         </div>
                                                         <div className="space-y-1">
-                                                            <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Expiry Date</label>
+                                                            <label className="text-[10px] font-bold text-slate-500 uppercase ml-1">Expiry Date <span className="text-[9px] font-normal text-slate-400 lowercase">(optional)</span></label>
                                                             <input type="date" value={newItem.TD_EXP_DATE} onChange={(e) => setNewItem({ ...newItem, TD_EXP_DATE: e.target.value })} className="w-full bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-[#334155] rounded-xl py-3 px-4 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/50" />
                                                         </div>
                                                     </>

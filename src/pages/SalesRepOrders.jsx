@@ -11,7 +11,7 @@ import {
     ShoppingBag,
     Trash2
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../services/api';
@@ -28,6 +28,7 @@ const SalesRepOrders = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
+    const isFirstRender = useRef(true);
 
     // Distribute Modal States
     const [isDistributeModalOpen, setIsDistributeModalOpen] = useState(false);
@@ -54,11 +55,35 @@ const SalesRepOrders = () => {
         fetchData();
     }, []);
 
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+        const delayDebounceFn = setTimeout(() => {
+            setCurrentPage(1);
+            fetchOrders(searchTerm);
+        }, 300);
+
+        return () => clearTimeout(delayDebounceFn);
+    }, [searchTerm]);
+
+    const fetchOrders = async (search = '') => {
+        try {
+            const res = await api.get('/sales-rep-orders', {
+                params: { search: search.trim() }
+            });
+            setOrders(res.data);
+        } catch (error) {
+            console.error('Failed to load orders', error);
+        }
+    };
+
     const fetchData = async () => {
         setIsLoading(true);
         try {
             const [ordersRes, repsRes, productsRes] = await Promise.all([
-                api.get('/sales-rep-orders'),
+                api.get('/sales-rep-orders', { params: { search: searchTerm.trim() } }),
                 api.get('/sales-rep'),
                 api.get('/product/items')
             ]);
@@ -226,14 +251,8 @@ const SalesRepOrders = () => {
         }
     };
 
-    const filteredData = orders.filter(item =>
-        searchTerm === '' ||
-        (item.SR_NAME || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.SROH_ID.toString().includes(searchTerm)
-    );
-
     // Sort so pending (0) is at top
-    const sortedData = [...filteredData].sort((a, b) => {
+    const sortedData = [...orders].sort((a, b) => {
         if (a.SROH_STATUS === 0 && b.SROH_STATUS !== 0) return -1;
         if (a.SROH_STATUS !== 0 && b.SROH_STATUS === 0) return 1;
         return b.SROH_ID - a.SROH_ID;
