@@ -726,13 +726,17 @@ const OrderManagement = () => {
     };
 
     const handleDeleteOrder = async (id) => {
+        if (!isSystemAdmin) {
+            showNotification('Only administrators are allowed to delete orders', 'error');
+            return;
+        }
         if (!window.confirm('Are you sure you want to delete this pending order?')) return;
         try {
             await api.delete(`/orders/${id}`);
             showNotification('Order deleted successfully', 'success');
             fetchInitialData();
         } catch (error) {
-            showNotification('Failed to delete order', 'error');
+            showNotification(error.response?.data?.message || 'Failed to delete order', 'error');
         }
     };
 
@@ -1737,7 +1741,9 @@ const OrderManagement = () => {
                                             {parseInt(order.OR_STATUS) === 0 && (
                                                 <>
                                                     <button onClick={() => handleEditClick(order)} className="p-3 text-amber-500 hover:bg-amber-500/10 rounded-2xl transition-all shadow-sm" title="Edit Order"><FileText className="w-4 h-4" /></button>
-                                                    <button onClick={() => handleDeleteOrder(order.OR_ID)} className="p-3 text-red-500 hover:bg-red-500/10 rounded-2xl transition-all shadow-sm" title="Delete Order"><Trash2 className="w-4 h-4" /></button>
+                                                    {isSystemAdmin && (
+                                                        <button onClick={() => handleDeleteOrder(order.OR_ID)} className="p-3 text-red-500 hover:bg-red-500/10 rounded-2xl transition-all shadow-sm" title="Delete Order"><Trash2 className="w-4 h-4" /></button>
+                                                    )}
                                                 </>
                                             )}
                                         </div>
@@ -1933,6 +1939,19 @@ const OrderManagement = () => {
                                             >
                                                 <FileText className="w-5 h-5" />
                                                 <span>Edit Content</span>
+                                            </button>
+                                        )}
+                                        {isSystemAdmin && (
+                                            <button
+                                                onClick={() => {
+                                                    const orderId = viewingOrder.OR_ID;
+                                                    setViewingOrder(null);
+                                                    handleDeleteOrder(orderId);
+                                                }}
+                                                className="flex items-center space-x-3 bg-red-600 hover:bg-red-500 text-white py-5 px-8 rounded-3xl font-black transition-all uppercase tracking-[0.2em] text-[10px] shadow-2xl shadow-red-500/30 active:scale-95"
+                                            >
+                                                <Trash2 className="w-5 h-5" />
+                                                <span>Delete Order</span>
                                             </button>
                                         )}
                                         {(isSystemAdmin || roles_list.includes('staff')) && (
