@@ -49,7 +49,9 @@ const SalesRepOrders = () => {
     const hasPermission = perms.includes('order-manage');
 
     const roles = currentUser?.roles?.split(',') || [];
+    const roles_list = currentUser?.roles?.toLowerCase() || '';
     const isAdmin = roles.some(role => role.toLowerCase() === 'admin') || roles.some(role => role.toLowerCase() === 'staff');
+    const isSystemAdmin = roles_list.includes('admin') || roles_list.includes('super admin');
 
     useEffect(() => {
         fetchData();
@@ -242,6 +244,25 @@ const SalesRepOrders = () => {
         }
     };
 
+    const handleDeleteOrder = async (id) => {
+        if (!isSystemAdmin) {
+            showNotification('Only administrators are allowed to delete orders', 'error');
+            return;
+        }
+        if (!window.confirm('Are you sure you want to delete this order request?')) return;
+        try {
+            await api.delete(`/sales-rep-orders/${id}`);
+            showNotification('Order deleted successfully', 'success');
+            await fetchData();
+            if (activeOrder?.SROH_ID === id) {
+                setIsDistributeModalOpen(false);
+            }
+        } catch (error) {
+            console.error('Delete Order Error:', error);
+            showNotification(error.response?.data?.message || error.response?.data?.error || 'Failed to delete order', 'error');
+        }
+    };
+
     const getStatusBadge = (status) => {
         switch (status) {
             case 0: return <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-lg text-xs font-bold">Pending</span>;
@@ -330,22 +351,33 @@ const SalesRepOrders = () => {
                                         {new Date(order.SROH_CREATED_DATE).toLocaleString()}
                                     </td>
                                     <td className="px-6 py-4 text-right">
-                                        {order.SROH_STATUS === 0 && isAdmin ? (
-                                            <button
-                                                onClick={() => openDistributeModal(order.SROH_ID)}
-                                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center ml-auto"
-                                            >
-                                                <ClipboardCheck className="w-4 h-4 mr-2" />
-                                                Distribute
-                                            </button>
-                                        ) : (
-                                            <button
-                                                onClick={() => openDistributeModal(order.SROH_ID)}
-                                                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-colors ml-auto"
-                                            >
-                                                View Details
-                                            </button>
-                                        )}
+                                        <div className="flex items-center justify-end space-x-2">
+                                            {order.SROH_STATUS === 0 && isAdmin ? (
+                                                <button
+                                                    onClick={() => openDistributeModal(order.SROH_ID)}
+                                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-600/20 transition-all flex items-center justify-center"
+                                                >
+                                                    <ClipboardCheck className="w-4 h-4 mr-2" />
+                                                    Distribute
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    onClick={() => openDistributeModal(order.SROH_ID)}
+                                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition-colors"
+                                                >
+                                                    View Details
+                                                </button>
+                                            )}
+                                            {isSystemAdmin && order.SROH_STATUS !== 1 && (
+                                                <button
+                                                    onClick={() => handleDeleteOrder(order.SROH_ID)}
+                                                    className="p-2 text-red-500 hover:bg-red-500/10 rounded-xl transition-all shadow-sm"
+                                                    title="Delete Order"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            )}
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
@@ -586,9 +618,23 @@ const SalesRepOrders = () => {
 
                             {activeOrder.SROH_STATUS === 0 && isAdmin ? (
                                 <div className="p-6 border-t border-slate-200 dark:border-[#334155] flex justify-between gap-3 bg-slate-50/50 dark:bg-[#0f172a]/50 rounded-b-3xl">
-                                    <button type="button" onClick={handleReject} disabled={isSaving} className="px-6 py-2.5 rounded-xl font-bold text-red-600 bg-red-100 hover:bg-red-200 dark:bg-red-500/10 dark:hover:bg-red-500/20 transition-colors">
-                                        Reject Request
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button type="button" onClick={handleReject} disabled={isSaving} className="px-6 py-2.5 rounded-xl font-bold text-red-600 bg-red-100 hover:bg-red-200 dark:bg-red-500/10 dark:hover:bg-red-500/20 transition-colors">
+                                            Reject Request
+                                        </button>
+                                        {isSystemAdmin && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteOrder(activeOrder.SROH_ID)}
+                                                disabled={isSaving}
+                                                className="px-4 py-2.5 rounded-xl font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors flex items-center"
+                                                title="Delete Order"
+                                            >
+                                                <Trash2 className="w-4 h-4 mr-1.5" />
+                                                Delete
+                                            </button>
+                                        )}
+                                    </div>
                                     <div className="flex gap-3">
                                         <button type="button" onClick={() => setIsDistributeModalOpen(false)} className="px-6 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors">Cancel</button>
                                         <button type="button" onClick={handleApprove} disabled={isSaving} className="px-6 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 transition-all flex items-center">
@@ -598,7 +644,20 @@ const SalesRepOrders = () => {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="p-6 border-t border-slate-200 dark:border-[#334155] flex justify-end gap-3 bg-slate-50/50 dark:bg-[#0f172a]/50 rounded-b-3xl">
+                                <div className="p-6 border-t border-slate-200 dark:border-[#334155] flex justify-between items-center gap-3 bg-slate-50/50 dark:bg-[#0f172a]/50 rounded-b-3xl">
+                                    <div>
+                                        {isSystemAdmin && activeOrder.SROH_STATUS !== 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteOrder(activeOrder.SROH_ID)}
+                                                className="px-4 py-2.5 rounded-xl font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors flex items-center"
+                                                title="Delete Order"
+                                            >
+                                                <Trash2 className="w-4 h-4 mr-1.5" />
+                                                Delete Order
+                                            </button>
+                                        )}
+                                    </div>
                                     <button type="button" onClick={() => setIsDistributeModalOpen(false)} className="px-6 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700 transition-colors">Close</button>
                                 </div>
                             )}
