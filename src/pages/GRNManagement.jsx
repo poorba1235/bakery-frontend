@@ -98,6 +98,7 @@ const GRNManagement = () => {
         TH_REFERENCE: '',
         TH_DATE: formatDateForInput(new Date()),
         TH_SUPPLIER_ID: '',
+        TH_PAY_TYPE: 'Cash',
         TH_TOTAL_COST_AMOUNT_LCY: 0,
         items: []
     });
@@ -342,6 +343,11 @@ const GRNManagement = () => {
             return;
         }
 
+        if (!newGRN.TH_PAY_TYPE) {
+            showNotification('Pay Type is mandatory. Please select a payment type', 'error');
+            return;
+        }
+
         if (newGRN.items.length === 0) {
             showNotification('Please add at least one item', 'error');
             return;
@@ -374,6 +380,7 @@ const GRNManagement = () => {
                 TH_REFERENCE: '',
                 TH_DATE: formatDateForInput(new Date()),
                 TH_SUPPLIER_ID: '',
+                TH_PAY_TYPE: 'Cash',
                 TH_TOTAL_COST_AMOUNT_LCY: 0,
                 items: []
             });
@@ -405,6 +412,7 @@ const GRNManagement = () => {
                 TH_REFERENCE: grn.TH_REFERENCE || '',
                 TH_DATE: formatDateForInput(grn.TH_DATE),
                 TH_SUPPLIER_ID: grn.TH_SUPPLIER_ID?.toString() || '',
+                TH_PAY_TYPE: grn.TH_PAY_TYPE || 'Cash',
                 TH_TOTAL_COST_AMOUNT_LCY: grn.TH_TOTAL_COST_AMOUNT_LCY || 0,
                 items: details
             });
@@ -506,11 +514,13 @@ const GRNManagement = () => {
 
     const handleAddGrnFromMaterial = (material) => {
         const foundMaterial = rawMaterials.find(m => String(m.RM_ID) === String(material.RM_ID)) || material;
+        const sup = suppliers.find(s => String(s.CS_ID) === String(foundMaterial.latest_supplier_id));
         setNewGRN({
             TH_SEQ_NO: '',
             TH_REFERENCE: '',
             TH_DATE: formatDateForInput(new Date()),
             TH_SUPPLIER_ID: foundMaterial.latest_supplier_id ? foundMaterial.latest_supplier_id.toString() : '',
+            TH_PAY_TYPE: sup?.CS_PAY_TYPE || 'Cash',
             TH_TOTAL_COST_AMOUNT_LCY: 0,
             items: []
         });
@@ -565,6 +575,7 @@ const GRNManagement = () => {
                             TH_REFERENCE: '',
                             TH_DATE: formatDateForInput(new Date()),
                             TH_SUPPLIER_ID: '',
+                            TH_PAY_TYPE: 'Cash',
                             TH_TOTAL_COST_AMOUNT_LCY: 0,
                             items: []
                         });
@@ -686,7 +697,15 @@ const GRNManagement = () => {
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="text-slate-800 dark:text-white font-bold text-sm tracking-tight">{grn.supplier_name}</div>
-                                                <div className="text-[10px] text-slate-500 font-bold uppercase">SUP-ID: {grn.TH_SUPPLIER_ID}</div>
+                                                <div className="text-[10px] text-slate-500 font-bold uppercase flex items-center gap-1.5 mt-0.5">
+                                                    <span>SUP-ID: {grn.TH_SUPPLIER_ID}</span>
+                                                    {grn.TH_PAY_TYPE && (
+                                                        <>
+                                                            <span>•</span>
+                                                            <span className="px-1.5 py-0.5 bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded font-black tracking-wider text-[9px]">{grn.TH_PAY_TYPE}</span>
+                                                        </>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-col">
@@ -812,26 +831,47 @@ const GRNManagement = () => {
                             <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
                                 <form onSubmit={handleSaveGRN} className="space-y-10">
                                     {/* Header Info */}
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-50 dark:bg-[#0f172a]/30 p-8 rounded-3xl border border-slate-200 dark:border-[#334155]">
+                                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 bg-slate-50 dark:bg-[#0f172a]/30 p-8 rounded-3xl border border-slate-200 dark:border-[#334155]">
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Supplier</label>
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Supplier <span className="text-red-500">*</span></label>
                                             <SearchableSelect
                                                 options={suppliers.map(s => ({ value: s.CS_ID, label: s.CS_FULL_NAME }))}
                                                 value={newGRN.TH_SUPPLIER_ID}
-                                                onChange={(val) => setNewGRN({ ...newGRN, TH_SUPPLIER_ID: val })}
+                                                onChange={(val) => {
+                                                    const selectedSup = suppliers.find(s => String(s.CS_ID) === String(val));
+                                                    setNewGRN(prev => ({
+                                                        ...prev,
+                                                        TH_SUPPLIER_ID: val,
+                                                        TH_PAY_TYPE: prev.TH_PAY_TYPE || selectedSup?.CS_PAY_TYPE || 'Cash'
+                                                    }));
+                                                }}
                                                 placeholder="Search Supplier..."
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Date</label>
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Date <span className="text-red-500">*</span></label>
                                             <input
                                                 type="date"
                                                 required
                                                 max={formatDateForInput(new Date())}
                                                 value={newGRN.TH_DATE}
                                                 onChange={(e) => setNewGRN({ ...newGRN, TH_DATE: e.target.value })}
-                                                className="w-full bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-3 px-4 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                                                className="w-full bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-3 px-4 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-semibold"
                                             />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Pay Type <span className="text-red-500">*</span></label>
+                                            <select
+                                                required
+                                                value={newGRN.TH_PAY_TYPE || 'Cash'}
+                                                onChange={(e) => setNewGRN({ ...newGRN, TH_PAY_TYPE: e.target.value })}
+                                                className="w-full bg-white dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-3 px-4 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-semibold"
+                                            >
+                                                <option value="Cash">Cash</option>
+                                                <option value="Credit">Credit</option>
+                                                <option value="Cheque">Cheque</option>
+                                                <option value="Bank Transfer">Bank Transfer</option>
+                                            </select>
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block ml-1">Ref / Invoice #</label>
@@ -1105,8 +1145,9 @@ const GRNManagement = () => {
                             </div>
 
                             <div className="flex-1 overflow-y-auto p-10 custom-scrollbar">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-10 mb-12">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
                                     <DetailField label="Reference No" value={viewingGRN.TH_REFERENCE} icon={<FileText className="w-4 h-4" />} />
+                                    <DetailField label="Pay Type" value={viewingGRN.TH_PAY_TYPE || 'Cash'} icon={<DollarSign className="w-4 h-4" />} color="blue" />
                                     <DetailField label="Received Date" value={new Date(viewingGRN.TH_DATE).toLocaleDateString()} icon={<Calendar className="w-4 h-4" />} />
                                     <DetailField label="Total Value" value={`LKR ${parseFloat(viewingGRN.TH_TOTAL_COST_AMOUNT_LCY).toLocaleString()}`} icon={<DollarSign className="w-4 h-4" />} color="emerald" />
                                 </div>
