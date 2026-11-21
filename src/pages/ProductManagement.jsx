@@ -14,6 +14,7 @@ import {
     Loader2,
     Minus,
     Plus,
+    Printer,
     Ruler,
     Save,
     Search,
@@ -46,6 +47,9 @@ const ProductManagement = () => {
     const [deletingId, setDeletingId] = useState(null);
     const [selectedFile, setSelectedFile] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
+
+    // Stock Filter State
+    const [stockFilter, setStockFilter] = useState('all'); // 'all', 'available', 'zero'
 
     // Recipe Modal States
     const [rawMaterials, setRawMaterials] = useState([]);
@@ -592,17 +596,149 @@ const ProductManagement = () => {
         setIsViewModalOpen(true);
     };
 
-    const filteredProducts = products
-        .filter(p =>
-            p.P_NAME.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            p.P_CODE.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-        .sort((a, b) => (b.P_ID || 0) - (a.P_ID || 0));
+    const handlePrintStock = (option = 'all') => {
+        let itemsToPrint = [...products];
 
+        if (option === 'available') {
+            itemsToPrint = itemsToPrint.filter(p => (parseFloat(p.stock_balance) || 0) > 0);
+        } else if (option === 'zero') {
+            itemsToPrint = itemsToPrint.filter(p => (parseFloat(p.stock_balance) || 0) <= 0);
+        }
+
+        // Sort by Category, then Product Name
+        itemsToPrint.sort((a, b) => {
+            const catA = (a.category_name || '').localeCompare(b.category_name || '');
+            if (catA !== 0) return catA;
+            return (a.P_NAME || '').localeCompare(b.P_NAME || '');
+        });
+
+        const totalStockQty = itemsToPrint.reduce((sum, p) => sum + (parseFloat(p.stock_balance) || 0), 0);
+        const filterLabel = option === 'available'
+            ? 'AVAILABLE STOCK (> 0)'
+            : option === 'zero'
+                ? 'ZERO STOCK (OUT OF STOCK)'
+                : 'ALL CURRENT STOCKS';
+
+        const printTime = new Date().toLocaleString();
+
+        const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Stock Report - ${filterLabel}</title>
+                <style>
+                    @media print {
+                        @page { size: A4 portrait; margin: 8mm; }
+                        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; zoom: 1; }
+                    }
+                    body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 12px; font-size: 13px; }
+                    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+                    .header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: 0.5px; }
+                    .header p { margin: 3px 0; color: #475569; font-size: 12px; }
+                    .info { text-align: right; }
+                    .info h2 { margin: 0 0 3px 0; font-size: 17px; color: #2563eb; font-weight: bold; }
+                    .info p { margin: 3px 0; font-size: 12px; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                    th, td { border: 1px solid #94a3b8; padding: 8px 10px; font-size: 13px; }
+                    th { background-color: #f1f5f9; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+                    tr:nth-child(even) { background-color: #f8fafc; }
+                    .text-left { text-align: left; }
+                    .text-center { text-align: center; }
+                    .text-right { text-align: right; }
+                    .totals { font-weight: bold; background-color: #f1f5f9; font-size: 14px; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <div>
+                        <h1>INDIKA BAKERS</h1>
+                        <p>Mehiellagama, Hiripitiya, Nikadalupotha | Tel: 071660 0165</p>
+                    </div>
+                    <div class="info">
+                        <h2>CURRENT STOCK REPORT</h2>
+                        <p><b>Filter: ${filterLabel}</b></p>
+                        <p>Date: ${printTime} | By: ${currentUser?.username || 'Admin'}</p>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 40px;">#</th>
+                            <th class="text-center" style="width: 100px;">Code</th>
+                            <th class="text-left">Product Name</th>
+                            <th class="text-center" style="width: 90px;">Pack</th>
+                            <th class="text-right" style="width: 80px;">Limit</th>
+                            <th class="text-right" style="width: 110px;">Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsToPrint.length === 0 ? `
+                            <tr><td colspan="6" class="text-center" style="padding: 24px; font-size: 13px;">No products found</td></tr>
+                        ` : itemsToPrint.map((p, idx) => `
+                            <tr>
+                                <td class="text-center">${idx + 1}</td>
+                                <td class="text-center" style="font-family: monospace; font-weight: bold;">${p.P_CODE}</td>
+                                <td class="text-left">
+                                    <b style="font-size: 13.5px;">${p.P_NAME_SINAHAL}</b>
+                                   
+                                </td>
+                                <td class="text-center">${p.P_PACK_OR_SINGLE || 'Single'}${p.P_PACK_OR_SINGLE === 'Pack' && p.P_INSIDE_ITEM_COUNT ? ` (${p.P_INSIDE_ITEM_COUNT})` : ''}</td>
+                                <td class="text-right">${p.P_REORDER_LEVEL || 0}</td>
+                                <td class="text-right" style="font-weight: bold; font-size: 14.5px; color: ${(parseFloat(p.stock_balance) || 0) <= 0 ? '#dc2626' : '#16a34a'};">
+                                    ${(parseFloat(p.stock_balance) || 0).toLocaleString()}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="totals">
+                            <td colspan="5" class="text-right">TOTAL (${itemsToPrint.length} Items):</td>
+                            <td class="text-right" style="font-size: 14.5px;">${totalStockQty.toLocaleString()}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </body>
+            </html>
+        `;
+
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = 'none';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        iframe.contentWindow.focus();
+        setTimeout(() => {
+            iframe.contentWindow.print();
+            setTimeout(() => document.body.removeChild(iframe), 1000);
+        }, 500);
+    };
+
+    const filteredProducts = products
+        .filter(p => {
+            const matchesSearch =
+                (p.P_NAME && p.P_NAME.toLowerCase().includes(searchTerm.toLowerCase())) ||
+                (p.P_CODE && p.P_CODE.toLowerCase().includes(searchTerm.toLowerCase())) ||
+                (p.category_name && p.category_name.toLowerCase().includes(searchTerm.toLowerCase()));
+            if (!matchesSearch) return false;
+
+            const stock = parseFloat(p.stock_balance) || 0;
+            if (stockFilter === 'available') return stock > 0;
+            if (stockFilter === 'zero') return stock <= 0;
+            return true;
+        })
+        .sort((a, b) => (b.P_ID || 0) - (a.P_ID || 0));
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm]);
+    }, [searchTerm, stockFilter]);
 
     const perms = currentUser?.permissions?.split(',') || [];
     const hasPermission = perms.includes('categorey');
@@ -663,17 +799,48 @@ const ProductManagement = () => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    <select
+                        value={stockFilter}
+                        onChange={(e) => setStockFilter(e.target.value)}
+                        className="px-4 py-3.5 bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-[#334155] rounded-2xl text-xs font-bold text-slate-700 dark:text-slate-200 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-sm cursor-pointer"
+                        title="Filter products by stock status"
+                    >
+                        <option value="all">All Stocks ({products.length})</option>
+                        <option value="available">Available Stock ({products.filter(p => (parseFloat(p.stock_balance) || 0) > 0).length})</option>
+                        <option value="zero">Zero Stock ({products.filter(p => (parseFloat(p.stock_balance) || 0) <= 0).length})</option>
+                    </select>
+
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
                         <input
                             type="text"
-                            placeholder="Search by name or code..."
+                            placeholder="Search by name, code or category..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-11 pr-6 py-3.5 bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-[#334155] rounded-2xl w-full md:w-80 text-sm outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-sm"
+                            className="pl-11 pr-6 py-3.5 bg-white dark:bg-[#1e293b] border border-slate-200 dark:border-[#334155] rounded-2xl w-full md:w-72 text-sm outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all shadow-sm"
                         />
                     </div>
+
+                    <div className="relative">
+                        <select
+                            defaultValue=""
+                            onChange={(e) => {
+                                if (e.target.value) {
+                                    handlePrintStock(e.target.value);
+                                    e.target.value = "";
+                                }
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-4 py-3.5 rounded-2xl outline-none shadow-md cursor-pointer transition-all"
+                            title="Print Current Stock Report"
+                        >
+                            <option value="" disabled>🖨️ Print Stock...</option>
+                            <option value="all" className="bg-white text-slate-800">Print All Stocks</option>
+                            <option value="available" className="bg-white text-slate-800">Print Available Stock (&gt; 0)</option>
+                            <option value="zero" className="bg-white text-slate-800">Print Zero Stock (0)</option>
+                        </select>
+                    </div>
+
                     <button
                         onClick={() => handleOpenModal()}
                         className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3.5 rounded-2xl font-bold transition-all shadow-xl shadow-blue-600/20 active:scale-95"
