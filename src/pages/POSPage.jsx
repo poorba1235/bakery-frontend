@@ -287,6 +287,16 @@ const POSPage = () => {
         setDiscount(0);
     };
 
+    const changeCartItemPrice = (product, newPrice) => {
+        const price = parseFloat(newPrice) || 0;
+        const existsInCart = cart.some(item => item.P_ID === product.P_ID);
+        if (existsInCart) {
+            setCart(cart.map(item => item.P_ID === product.P_ID ? { ...item, unitPrice: price } : item));
+        } else {
+            addToCart(product, price);
+        }
+    };
+
     const updateQty = (productId, delta) => {
         const product = products.find(p => p.P_ID === productId);
         const stock = parseFloat(product?.stock_balance) || 0;
@@ -391,7 +401,7 @@ const POSPage = () => {
                     showNotification('Product is out of stock in storefront!', 'warning');
                     return;
                 }
-                setSelectedProductForPrice(matchedProduct);
+                addToCart(matchedProduct, matchedProduct.last_sale_price);
                 setSearchQuery('');
             } else {
                 showNotification('Product not found!', 'warning');
@@ -1322,7 +1332,7 @@ const POSPage = () => {
                                                 <motion.div
                                                     whileHover={{ y: -4 }}
                                                     key={prod.P_ID}
-                                                    onClick={() => stock > 0 && setSelectedProductForPrice(prod)}
+                                                    onClick={() => stock > 0 && addToCart(prod, prod.last_sale_price)}
                                                     className={`bg-white dark:bg-[#1e293b] rounded-2xl border p-4 shadow-sm transition-all flex flex-col justify-between ${stock > 0
                                                         ? 'cursor-pointer hover:shadow-lg border-slate-200 dark:border-[#334155]'
                                                         : 'opacity-60 border-red-200 dark:border-red-950 bg-red-50/10 dark:bg-red-950/5'
@@ -1565,7 +1575,13 @@ const POSPage = () => {
                                                     <h5 className="font-bold text-xs text-slate-900 dark:text-white truncate">
                                                         {item.P_NAME}
                                                     </h5>
-                                                    <span className="text-[10px] text-slate-400">Rs. {item.unitPrice.toFixed(2)}</span>
+                                                    <span
+                                                        onClick={() => setSelectedProductForPrice(item)}
+                                                        title="Click to switch price tier"
+                                                        className="text-[10px] text-slate-400 hover:text-blue-500 hover:underline cursor-pointer transition-colors"
+                                                    >
+                                                        Rs. {item.unitPrice.toFixed(2)} ✎
+                                                    </span>
                                                 </div>
 
                                                 <div className="flex items-center gap-1.5">
@@ -2275,7 +2291,7 @@ const POSPage = () => {
                             <div className="flex flex-col gap-3">
                                 <button
                                     onClick={() => {
-                                        addToCart(selectedProductForPrice, selectedProductForPrice.last_sale_price);
+                                        changeCartItemPrice(selectedProductForPrice, selectedProductForPrice.last_sale_price);
                                         setSelectedProductForPrice(null);
                                     }}
                                     className="flex justify-between items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-500 dark:hover:border-blue-500 transition-colors text-left group"
@@ -2286,7 +2302,7 @@ const POSPage = () => {
 
                                 <button
                                     onClick={() => {
-                                        addToCart(selectedProductForPrice, selectedProductForPrice.last_wholesale_price);
+                                        changeCartItemPrice(selectedProductForPrice, selectedProductForPrice.last_wholesale_price);
                                         setSelectedProductForPrice(null);
                                     }}
                                     className="flex justify-between items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:border-emerald-500 dark:hover:border-emerald-500 transition-colors text-left group"
@@ -2297,7 +2313,7 @@ const POSPage = () => {
 
                                 <button
                                     onClick={() => {
-                                        addToCart(selectedProductForPrice, selectedProductForPrice.last_selling_price);
+                                        changeCartItemPrice(selectedProductForPrice, selectedProductForPrice.last_selling_price);
                                         setSelectedProductForPrice(null);
                                     }}
                                     className="flex justify-between items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:border-purple-500 dark:hover:border-purple-500 transition-colors text-left group"

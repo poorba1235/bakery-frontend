@@ -10,7 +10,9 @@ import {
     X,
     Phone,
     MapPin,
-    FileText
+    FileText,
+    User,
+    Navigation
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -22,8 +24,11 @@ const CustomerManagement = () => {
     const { showNotification } = useNotification();
     const [customers, setCustomers] = useState([]);
     const [salesReps, setSalesReps] = useState([]);
+    const [routes, setRoutes] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedSalesRep, setSelectedSalesRep] = useState('');
+    const [selectedRoute, setSelectedRoute] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
     const [isSaving, setIsSaving] = useState(false);
@@ -40,6 +45,7 @@ const CustomerManagement = () => {
         C_ADDRESS: '',
         C_MOBILE: '',
         SR_ID: '',
+        ROUTE_ID: '',
         C_STATUS: 1
     });
 
@@ -52,17 +58,19 @@ const CustomerManagement = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm]);
+    }, [searchTerm, selectedSalesRep, selectedRoute]);
 
     const fetchData = async () => {
         setIsLoading(true);
         try {
-            const [custRes, repsRes] = await Promise.all([
+            const [custRes, repsRes, routeRes] = await Promise.allSettled([
                 api.get('/customers'),
-                api.get('/sales-rep')
+                api.get('/sales-rep'),
+                api.get('/location-maintain/routes')
             ]);
-            setCustomers(custRes.data);
-            setSalesReps(repsRes.data);
+            if (custRes.status === 'fulfilled') setCustomers(custRes.value.data || []);
+            if (repsRes.status === 'fulfilled') setSalesReps(repsRes.value.data || []);
+            if (routeRes.status === 'fulfilled') setRoutes(routeRes.value.data || []);
         } catch (error) {
             console.error('Fetch Data Error:', error);
             showNotification(`Failed to load data: ${error.message}`, 'error');
@@ -126,22 +134,54 @@ const CustomerManagement = () => {
             C_ADDRESS: '',
             C_MOBILE: '',
             SR_ID: '',
+            ROUTE_ID: '',
             C_STATUS: 1
         });
     };
 
     // Filtering & Pagination
     const getFilteredData = () => {
-        let filtered = customers;
-        if (searchTerm) {
-            const search = searchTerm.toLowerCase();
-            filtered = customers.filter(item =>
-                (item.C_NAME || '').toLowerCase().includes(search) ||
-                (item.C_MOBILE || '').toLowerCase().includes(search) ||
-                (item.SR_NAME || '').toLowerCase().includes(search)
-            );
-        }
-        return filtered;
+        return customers.filter(item => {
+            // Text Search
+            if (searchTerm) {
+                const search = searchTerm.toLowerCase();
+                const matchSearch =
+                    (item.C_NAME || '').toLowerCase().includes(search) ||
+                    (item.C_MOBILE || '').toLowerCase().includes(search) ||
+                    (item.C_ADDRESS || '').toLowerCase().includes(search) ||
+                    (item.C_DETAILS || '').toLowerCase().includes(search) ||
+                    (item.SR_NAME || '').toLowerCase().includes(search);
+                if (!matchSearch) return false;
+            }
+
+            // Sales Rep (Ref) Filter
+            if (selectedSalesRep) {
+                if (String(item.SR_ID) !== String(selectedSalesRep) && (item.SR_NAME !== selectedSalesRep)) {
+                    return false;
+                }
+            }
+
+            // Route Filter
+            if (selectedRoute) {
+                const routeObj = routes.find(r => String(r.RT_ID) === String(selectedRoute));
+                const routeName = routeObj ? (routeObj.RT_NAME || '').toLowerCase() : '';
+
+                const matchesRouteId = item.ROUTE_ID && String(item.ROUTE_ID) === String(selectedRoute);
+                const matchesRtId = item.RT_ID && String(item.RT_ID) === String(selectedRoute);
+                const matchesRouteName = routeName && (
+                    ((item.ROUTE_NAME || '').toLowerCase() === routeName) ||
+                    ((item.RT_NAME || '').toLowerCase() === routeName) ||
+                    ((item.C_ADDRESS || '').toLowerCase().includes(routeName)) ||
+                    ((item.C_DETAILS || '').toLowerCase().includes(routeName))
+                );
+
+                if (!matchesRouteId && !matchesRtId && !matchesRouteName) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
     };
 
     const filteredData = getFilteredData();
@@ -178,17 +218,67 @@ const CustomerManagement = () => {
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-[#1e293b] p-4 rounded-2xl border border-slate-300 dark:border-[#334155] mb-6 flex flex-col md:flex-row gap-4 shadow-sm">
+            <div className="bg-white dark:bg-[#1e293b] p-4 rounded-2xl border border-slate-300 dark:border-[#334155] mb-6 flex flex-col lg:flex-row gap-4 shadow-sm items-stretch lg:items-center">
                 <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500 dark:text-[#64748b]" />
                     <input
                         type="text"
-                        placeholder="Search by name, mobile, or sales rep..."
+                        placeholder="Search by name, mobile, address, or sales rep..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2.5 pl-10 pr-4 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                        className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2.5 pl-10 pr-4 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                     />
                 </div>
+
+                {/* Sales Ref Filter */}
+                <div className="flex items-center gap-2 min-w-[210px]">
+                    <User className="w-4 h-4 text-indigo-500 shrink-0" />
+                    <select
+                        value={selectedSalesRep}
+                        onChange={(e) => setSelectedSalesRep(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2.5 px-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 cursor-pointer"
+                    >
+                        <option value="">All Sales Reps</option>
+                        {salesReps.map((sr) => (
+                            <option key={sr.SR_ID} value={sr.SR_ID}>
+                                {sr.SR_NAME} {sr.SR_CODE ? `(${sr.SR_CODE})` : ''}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                {/* Route Filter */}
+                <div className="flex items-center gap-2 min-w-[210px]">
+                    <Navigation className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <select
+                        value={selectedRoute}
+                        onChange={(e) => setSelectedRoute(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2.5 px-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 cursor-pointer"
+                    >
+                        <option value="">All Routes</option>
+                        {routes.map((rt) => (
+                            <option key={rt.RT_ID} value={rt.RT_ID}>
+                                {rt.RT_NAME} {rt.RT_CODE ? `(${rt.RT_CODE})` : ''}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                {/* Clear Filter Button */}
+                {(searchTerm || selectedSalesRep || selectedRoute) && (
+                    <button
+                        onClick={() => {
+                            setSearchTerm('');
+                            setSelectedSalesRep('');
+                            setSelectedRoute('');
+                        }}
+                        className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-1.5 shrink-0"
+                        title="Clear all filters"
+                    >
+                        <X className="w-4 h-4" />
+                        <span>Clear</span>
+                    </button>
+                )}
             </div>
 
             <div className="bg-white dark:bg-[#1e293b] border border-slate-300 dark:border-[#334155] rounded-2xl overflow-hidden shadow-xl">
@@ -199,7 +289,7 @@ const CustomerManagement = () => {
                                 <th className="px-6 py-4 w-32">ID</th>
                                 <th className="px-6 py-4">Customer Details</th>
                                 <th className="px-6 py-4">Contact & Location</th>
-                                <th className="px-6 py-4">Sales Rep</th>
+                                <th className="px-6 py-4">Sales Rep & Route</th>
                                 <th className="px-6 py-4 text-right w-32">Actions</th>
                             </tr>
                         </thead>
@@ -239,14 +329,39 @@ const CustomerManagement = () => {
                                             <span className="truncate max-w-[200px]">{item.C_ADDRESS || 'No Address'}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4">
-                                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
-                                            {item.SR_NAME || 'Unassigned'}
-                                        </span>
+                                    <td className="px-6 py-4 space-y-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+                                                {item.SR_NAME || 'Unassigned'}
+                                            </span>
+                                        </div>
+                                        {(() => {
+                                            const route = routes.find(r => String(r.RT_ID) === String(item.ROUTE_ID)) ||
+                                                          routes.find(r => String(r.RT_ID) === String(item.RT_ID));
+                                            const rName = route ? (route.RT_NAME || route.RT_CODE) : (item.ROUTE_NAME || item.RT_NAME);
+                                            return rName ? (
+                                                <div className="flex items-center text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                                                    <Navigation className="w-3 h-3 mr-1 shrink-0" />
+                                                    <span className="truncate max-w-[160px]">{rName}</span>
+                                                </div>
+                                            ) : null;
+                                        })()}
                                     </td>
                                     <td className="px-6 py-4 text-right">
                                         <div className="flex items-center justify-end space-x-2">
-                                            <button onClick={() => { setEditingCustomer(item); setFormData(item); setIsModalOpen(true); }} className="p-2 text-amber-500 hover:bg-amber-500/10 rounded-xl transition-all shadow-sm">
+                                            <button onClick={() => {
+                                                setEditingCustomer(item);
+                                                setFormData({
+                                                    C_NAME: item.C_NAME || '',
+                                                    C_DETAILS: item.C_DETAILS || '',
+                                                    C_ADDRESS: item.C_ADDRESS || '',
+                                                    C_MOBILE: item.C_MOBILE || '',
+                                                    SR_ID: item.SR_ID || '',
+                                                    ROUTE_ID: item.ROUTE_ID || item.RT_ID || '',
+                                                    C_STATUS: item.C_STATUS !== undefined ? item.C_STATUS : 1
+                                                });
+                                                setIsModalOpen(true);
+                                            }} className="p-2 text-amber-500 hover:bg-amber-500/10 rounded-xl transition-all shadow-sm">
                                                 <Edit2 className="w-4 h-4" />
                                             </button>
                                             <button
@@ -313,6 +428,15 @@ const CustomerManagement = () => {
                                         <option value="">Select Sales Rep...</option>
                                         {salesReps.map(sr => (
                                             <option key={sr.SR_ID} value={sr.SR_ID}>{sr.SR_NAME} ({sr.SR_CODE})</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Assigned Route (Optional)</label>
+                                    <select value={formData.ROUTE_ID || ''} onChange={e => setFormData({ ...formData, ROUTE_ID: e.target.value })} className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2 px-3 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="">Select Route...</option>
+                                        {routes.map(rt => (
+                                            <option key={rt.RT_ID} value={rt.RT_ID}>{rt.RT_NAME} {rt.RT_CODE ? `(${rt.RT_CODE})` : ''}</option>
                                         ))}
                                     </select>
                                 </div>

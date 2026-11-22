@@ -680,7 +680,7 @@ const ProductManagement = () => {
                                 <td class="text-center">${idx + 1}</td>
                                 <td class="text-center" style="font-family: monospace; font-weight: bold;">${p.P_CODE}</td>
                                 <td class="text-left">
-                                    <b style="font-size: 13.5px;">${p.P_NAME_SINAHAL}</b>
+                                    <b style="font-size: 13.5px;">${p.P_NAME_SINAHAL || p.P_NAME}</b>
                                    
                                 </td>
                                 <td class="text-center">${p.P_PACK_OR_SINGLE || 'Single'}${p.P_PACK_OR_SINGLE === 'Pack' && p.P_INSIDE_ITEM_COUNT ? ` (${p.P_INSIDE_ITEM_COUNT})` : ''}</td>
