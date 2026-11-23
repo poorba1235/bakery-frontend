@@ -1,16 +1,37 @@
+
 import { defineConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
-    babel({ presets: [reactCompilerPreset()] })
+    babel({
+      presets: [reactCompilerPreset()]
+    })
   ],
-   server: {
+
+  server: {
     host: '0.0.0.0',
-    allowedHosts: true
+    port: 5173,
+    strictPort: true,
+
+    allowedHosts: [
+      '79.143.176.33',
+      'localhost',
+      '127.0.0.1'
+    ],
+
+    cors: false,
+
+    fs: {
+      strict: true,
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{pem,key,crt}',
+        '**/.git/**'
+      ]
+    }
   }
 })
-
