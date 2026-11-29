@@ -150,6 +150,132 @@ const RawMaterialItem = ({ onAddGrn }) => {
         }
     };
 
+    const handlePrintStock = (option = 'all') => {
+        let itemsToPrint = [...materials];
+
+        if (option === 'available') {
+            itemsToPrint = itemsToPrint.filter(m => (parseFloat(m.total_stock) || 0) > 0);
+        } else if (option === 'zero') {
+            itemsToPrint = itemsToPrint.filter(m => (parseFloat(m.total_stock) || 0) <= 0);
+        }
+
+        // Sort by Category, then Material Name
+        itemsToPrint.sort((a, b) => {
+            const catA = (a.category_name || '').localeCompare(b.category_name || '');
+            if (catA !== 0) return catA;
+            return (a.RM_NAME || '').localeCompare(b.RM_NAME || '');
+        });
+
+        const totalStockQty = itemsToPrint.reduce((sum, m) => sum + (parseFloat(m.total_stock) || 0), 0);
+        const filterLabel = option === 'available'
+            ? 'AVAILABLE STOCK (> 0)'
+            : option === 'zero'
+                ? 'ZERO STOCK (OUT OF STOCK)'
+                : 'ALL CURRENT STOCKS';
+
+        const printTime = new Date().toLocaleString();
+
+        const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Raw Material Stock Report - ${filterLabel}</title>
+                <style>
+                    @media print {
+                        @page { size: A4 portrait; margin: 8mm; }
+                        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; zoom: 1; }
+                    }
+                    body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 12px; font-size: 13px; }
+                    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+                    .header h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: 0.5px; }
+                    .header p { margin: 3px 0; color: #475569; font-size: 12px; }
+                    .info { text-align: right; }
+                    .info h2 { margin: 0 0 3px 0; font-size: 17px; color: #2563eb; font-weight: bold; }
+                    .info p { margin: 3px 0; font-size: 12px; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                    th, td { border: 1px solid #94a3b8; padding: 8px 10px; font-size: 13px; }
+                    th { background-color: #f1f5f9; text-transform: uppercase; font-size: 12px; font-weight: bold; }
+                    tr:nth-child(even) { background-color: #f8fafc; }
+                    .text-left { text-align: left; }
+                    .text-center { text-align: center; }
+                    .text-right { text-align: right; }
+                    .totals { font-weight: bold; background-color: #f1f5f9; font-size: 14px; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <div>
+                        <h1>INDIKA BAKERS</h1>
+                        <p>Mehiellagama, Hiripitiya, Nikadalupotha | Tel: 071660 0165</p>
+                    </div>
+                    <div class="info">
+                        <h2>RAW MATERIAL STOCK REPORT</h2>
+                        <p><b>Filter: ${filterLabel}</b></p>
+                        <p>Date: ${printTime} | By: ${currentUser?.username || 'Admin'}</p>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="text-center" style="width: 40px;">#</th>
+                            <th class="text-center" style="width: 100px;">Code</th>
+                            <th class="text-left">Material Name</th>
+                            <th class="text-center" style="width: 110px;">Category</th>
+                            <th class="text-center" style="width: 70px;">UoM</th>
+                            <th class="text-right" style="width: 80px;">Min Qty</th>
+                            <th class="text-right" style="width: 110px;">Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsToPrint.length === 0 ? `
+                            <tr><td colspan="7" class="text-center" style="padding: 24px; font-size: 13px;">No raw materials found</td></tr>
+                        ` : itemsToPrint.map((m, idx) => `
+                            <tr>
+                                <td class="text-center">${idx + 1}</td>
+                                <td class="text-center" style="font-family: monospace; font-weight: bold;">${m.RM_CODE}</td>
+                                <td class="text-left">
+                                    <b style="font-size: 13.5px;">${m.RM_NAME_SINHALA || m.RM_NAME}</b>
+                                </td>
+                                <td class="text-center">${m.category_name || '-'}</td>
+                                <td class="text-center">${m.RM_UNIT || '-'}</td>
+                                <td class="text-right">${(parseFloat(m.RM_MIN_QTY) || 0).toFixed(2)}</td>
+                                <td class="text-right" style="font-weight: bold; font-size: 14.5px; color: ${(parseFloat(m.total_stock) || 0) <= (parseFloat(m.RM_MIN_QTY) || 0) ? '#dc2626' : '#16a34a'};">
+                                    ${(parseFloat(m.total_stock) || 0).toFixed(2)}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                    <tfoot>
+                        <tr class="totals">
+                            <td colspan="6" class="text-right">TOTAL (${itemsToPrint.length} Items):</td>
+                            <td class="text-right" style="font-size: 14.5px;">${totalStockQty.toFixed(2)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </body>
+            </html>
+        `;
+
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = 'none';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(html);
+        doc.close();
+
+        iframe.contentWindow.focus();
+        setTimeout(() => {
+            iframe.contentWindow.print();
+            setTimeout(() => document.body.removeChild(iframe), 1000);
+        }, 500);
+    };
+
     const filteredMaterials = materials
         .filter(m =>
             m.RM_NAME.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -193,13 +319,33 @@ const RawMaterialItem = ({ onAddGrn }) => {
                     <h1 className="text-3xl font-bold text-slate-800 dark:text-white mb-2">Raw Materials</h1>
                     <p className="text-slate-600 dark:text-[#94a3b8]">Manage the list of raw materials and ingredients.</p>
                 </div>
-                <button
-                    onClick={handleAddClick}
-                    className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl flex items-center space-x-2 shadow-lg shadow-blue-600/20 transition-all font-semibold"
-                >
-                    <Plus className="w-5 h-5" />
-                    <span>Add Raw Material</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative">
+                        <select
+                            defaultValue=""
+                            onChange={(e) => {
+                                if (e.target.value) {
+                                    handlePrintStock(e.target.value);
+                                    e.target.value = "";
+                                }
+                            }}
+                            className="bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs px-4 py-3.5 rounded-xl outline-none shadow-md cursor-pointer transition-all"
+                            title="Print Raw Material Stock Report"
+                        >
+                            <option value="" disabled>🖨️ Print Stock...</option>
+                            <option value="all" className="bg-white text-slate-800">Print All Stocks</option>
+                            <option value="available" className="bg-white text-slate-800">Print Available Stock (&gt; 0)</option>
+                            <option value="zero" className="bg-white text-slate-800">Print Zero Stock (0)</option>
+                        </select>
+                    </div>
+                    <button
+                        onClick={handleAddClick}
+                        className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl flex items-center space-x-2 shadow-lg shadow-blue-600/20 transition-all font-semibold"
+                    >
+                        <Plus className="w-5 h-5" />
+                        <span>Add Raw Material</span>
+                    </button>
+                </div>
             </div>
 
             <div className="bg-white dark:bg-[#1e293b] p-4 rounded-2xl border border-slate-300 dark:border-[#334155] mb-6 flex flex-col md:flex-row gap-4 shadow-sm">

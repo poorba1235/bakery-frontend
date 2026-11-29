@@ -219,6 +219,19 @@ const Reports = () => {
                     </button>
                 </div>
 
+                <div className="bg-white dark:bg-[#1e293b] p-8 rounded-3xl border border-slate-300 dark:border-[#334155] hover:border-teal-500/30 transition-all group">
+                    <div className="w-14 h-14 bg-teal-600/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                        <Receipt className="w-7 h-7 text-teal-500" />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Daily Settlement Stock Summary</h2>
+                    <p className="text-slate-600 dark:text-[#94a3b8] mb-6">Ref-wise breakdown of Sold Qty, Unsold Qty, Free Qty, and Return/Expired Qty over a date period.</p>
+                    <button 
+                        onClick={() => setShowDateModal('daily-settlement-summary')}
+                        className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-teal-500/20">
+                        Generate PDF Report
+                    </button>
+                </div>
+
             </div>
 
 
@@ -319,7 +332,7 @@ const Reports = () => {
                                 </div>
                             )}
 
-                            {(showDateModal === 'sales-rep-invoices' || showDateModal === 'ref-credit-today' || showDateModal === 'ref-credit-difference') && (
+                            {(showDateModal === 'sales-rep-invoices' || showDateModal === 'ref-credit-today' || showDateModal === 'ref-credit-difference' || showDateModal === 'daily-settlement-summary') && (
                                 <div>
                                     <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Filter by Sales Rep</label>
                                     <select
@@ -454,7 +467,7 @@ const Reports = () => {
                                         if (dateRange.shopId) params.append('shopId', dateRange.shopId);
                                         if (dateRange.srId) params.append('srId', dateRange.srId);
                                     }
-                                    if (showDateModal === 'sales-rep-invoices' || showDateModal === 'ref-credit-today' || showDateModal === 'ref-credit-difference') {
+                                    if (showDateModal === 'sales-rep-invoices' || showDateModal === 'ref-credit-today' || showDateModal === 'ref-credit-difference' || showDateModal === 'daily-settlement-summary') {
                                         if (dateRange.srId) params.append('srId', dateRange.srId);
                                     }
                                     if (showDateModal === 'supplier-stock') {
