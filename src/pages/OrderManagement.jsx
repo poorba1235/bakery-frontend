@@ -44,47 +44,75 @@ const getSriLankaDate = (dateVal) => {
 
 const formatQuantityAndUnit = (qty, unit) => {
     let numQty = Number(qty);
-    let lowerUnit = (unit || '').toLowerCase();
+    if (isNaN(numQty) || numQty <= 0) return `0 ${unit || ''}`.trim();
+    let lowerUnit = (unit || '').toLowerCase().trim();
+
+    // Helper to format number without unnecessary trailing zeros
+    const formatNum = (val) => {
+        return parseFloat(Number(val).toFixed(3)).toString();
+    };
 
     if (lowerUnit === 'kg') {
         if (numQty < 1 && numQty >= 0.001) {
-            return `${(numQty * 1000).toFixed(3)} g`;
+            const inGrams = numQty * 1000;
+            const roundedGrams = inGrams < 5 ? Math.round(inGrams) : Math.round(inGrams / 10) * 10;
+            return `${formatNum(roundedGrams)} g`;
         } else if (numQty < 0.001 && numQty > 0) {
-            return `${(numQty * 1000000).toFixed(3)} mg`;
+            return `${formatNum(Math.round(numQty * 1000000))} mg`;
+        } else {
+            const roundedKg = Math.round(numQty * 10) / 10;
+            return `${formatNum(roundedKg)} KG`;
         }
     }
 
     if (lowerUnit === 'g') {
         if (numQty >= 1000) {
-            return `${(numQty / 1000).toFixed(3)} kg`;
+            const inKg = numQty / 1000;
+            const roundedKg = Math.round(inKg * 10) / 10;
+            return `${formatNum(roundedKg)} kg`;
         } else if (numQty < 1 && numQty > 0) {
-            return `${(numQty * 1000).toFixed(3)} mg`;
+            return `${formatNum(Math.round(numQty * 1000))} mg`;
+        } else {
+            const roundedGrams = numQty < 5 ? Math.round(numQty) : Math.round(numQty / 10) * 10;
+            return `${formatNum(roundedGrams)} ${unit || 'G'}`.trim();
         }
     }
 
     if (lowerUnit === 'mg') {
         if (numQty >= 1000000) {
-            return `${(numQty / 1000000).toFixed(3)} kg`;
+            return `${formatNum(Math.round((numQty / 1000000) * 10) / 10)} kg`;
         } else if (numQty >= 1000) {
-            return `${(numQty / 1000).toFixed(3)} g`;
+            const inGrams = numQty / 1000;
+            const roundedGrams = inGrams < 5 ? Math.round(inGrams) : Math.round(inGrams / 10) * 10;
+            return `${formatNum(roundedGrams)} g`;
+        } else {
+            return `${formatNum(Math.round(numQty))} mg`;
         }
     }
 
-    if (lowerUnit === 'l') {
+    if (lowerUnit === 'l' || lowerUnit === 'ltr') {
         if (numQty < 1 && numQty >= 0.001) {
-            return `${(numQty * 1000).toFixed(3)} ml`;
+            const inMl = numQty * 1000;
+            const roundedMl = inMl < 5 ? Math.round(inMl) : Math.round(inMl / 10) * 10;
+            return `${formatNum(roundedMl)} ml`;
+        } else {
+            const roundedL = Math.round(numQty * 10) / 10;
+            return `${formatNum(roundedL)} L`;
         }
     }
 
     if (lowerUnit === 'ml') {
         if (numQty >= 1000) {
-            return `${(numQty / 1000).toFixed(3)} l`;
+            const inL = numQty / 1000;
+            const roundedL = Math.round(inL * 10) / 10;
+            return `${formatNum(roundedL)} l`;
+        } else {
+            const roundedMl = numQty < 5 ? Math.round(numQty) : Math.round(numQty / 10) * 10;
+            return `${formatNum(roundedMl)} ${unit || 'ML'}`.trim();
         }
     }
 
-    const isDecimalUnit = ['kg', 'l', 'g', 'ml', 'mg'].includes(lowerUnit);
-    const formattedQty = isDecimalUnit ? numQty.toFixed(3) : Math.round(numQty).toString();
-    return `${formattedQty} ${unit || ''}`.trim();
+    return `${formatNum(Math.round(numQty))} ${unit || ''}`.trim();
 };
 
 const OrderManagement = () => {
@@ -1583,15 +1611,15 @@ const OrderManagement = () => {
                                                                         <div className="font-extrabold text-slate-800 dark:text-white">{ing.name}</div>
                                                                         <div className="text-[10px] text-slate-400 font-mono mt-0.5">{ing.code}</div>
                                                                     </td>
-                                                                    <td className="px-6 py-4 text-right">{Number(ing.required).toFixed(3)} {ing.unit || 'Units'}</td>
-                                                                    <td className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{Number(ing.available).toFixed(3)} {ing.unit || 'Units'}</td>
+                                                                    <td className="px-6 py-4 text-right">{formatQuantityAndUnit(ing.required, ing.unit)}</td>
+                                                                    <td className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{formatQuantityAndUnit(ing.available, ing.unit)}</td>
                                                                     <td className="px-6 py-4 text-right">
                                                                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${ing.isShortage ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
                                                                             {ing.isShortage ? 'Shortage' : 'In Stock'}
                                                                         </span>
                                                                     </td>
                                                                     <td className="px-6 py-4 text-right text-rose-600 dark:text-rose-400 font-black">
-                                                                        {ing.isShortage ? `-${(ing.required - ing.available).toFixed(3)} ${ing.unit || 'Units'}` : '0.000'}
+                                                                        {ing.isShortage ? `-${formatQuantityAndUnit(ing.required - ing.available, ing.unit)}` : '0'}
                                                                     </td>
                                                                 </tr>
                                                             ))}
@@ -2313,15 +2341,15 @@ const OrderManagement = () => {
                                                                     <div className="font-extrabold text-slate-800 dark:text-white">{ing.name}</div>
                                                                     <div className="text-[10px] text-slate-400 font-mono mt-0.5">{ing.code}</div>
                                                                 </td>
-                                                                <td className="px-6 py-4 text-right">{Number(ing.required).toFixed(3)} {ing.unit || 'Units'}</td>
-                                                                <td className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{Number(ing.available).toFixed(3)} {ing.unit || 'Units'}</td>
+                                                                <td className="px-6 py-4 text-right">{formatQuantityAndUnit(ing.required, ing.unit)}</td>
+                                                                <td className="px-6 py-4 text-right text-emerald-600 dark:text-emerald-400">{formatQuantityAndUnit(ing.available, ing.unit)}</td>
                                                                 <td className="px-6 py-4 text-right">
                                                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${ing.isShortage ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
                                                                         {ing.isShortage ? 'Shortage' : 'In Stock'}
                                                                     </span>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-right text-rose-600 dark:text-rose-400 font-black">
-                                                                    {ing.isShortage ? `-${(ing.required - ing.available).toFixed(3)} ${ing.unit || 'Units'}` : '0.000'}
+                                                                    {ing.isShortage ? `-${formatQuantityAndUnit(ing.required - ing.available, ing.unit)}` : '0'}
                                                                 </td>
                                                             </tr>
                                                         ))}
