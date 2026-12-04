@@ -157,6 +157,8 @@ const RawMaterialItem = ({ onAddGrn }) => {
             itemsToPrint = itemsToPrint.filter(m => (parseFloat(m.total_stock) || 0) > 0);
         } else if (option === 'zero') {
             itemsToPrint = itemsToPrint.filter(m => (parseFloat(m.total_stock) || 0) <= 0);
+        } else if (option === 'min_qty') {
+            itemsToPrint = itemsToPrint.filter(m => (parseFloat(m.total_stock) || 0) <= (parseFloat(m.RM_MIN_QTY) || 0));
         }
 
         // Sort by Category, then Material Name
@@ -171,7 +173,9 @@ const RawMaterialItem = ({ onAddGrn }) => {
             ? 'AVAILABLE STOCK (> 0)'
             : option === 'zero'
                 ? 'ZERO STOCK (OUT OF STOCK)'
-                : 'ALL CURRENT STOCKS';
+                : option === 'min_qty'
+                    ? 'LOW / MIN QTY STOCK (<= MIN QTY)'
+                    : 'ALL CURRENT STOCKS';
 
         const printTime = new Date().toLocaleString();
 
@@ -336,6 +340,7 @@ const RawMaterialItem = ({ onAddGrn }) => {
                             <option value="all" className="bg-white text-slate-800">Print All Stocks</option>
                             <option value="available" className="bg-white text-slate-800">Print Available Stock (&gt; 0)</option>
                             <option value="zero" className="bg-white text-slate-800">Print Zero Stock (0)</option>
+                            <option value="min_qty" className="bg-white text-slate-800">Print Low / Min Qty Stock (&lt;= Min Qty)</option>
                         </select>
                     </div>
                     <button

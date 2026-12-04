@@ -223,11 +223,24 @@ const Reports = () => {
                     <div className="w-14 h-14 bg-teal-600/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                         <Receipt className="w-7 h-7 text-teal-500" />
                     </div>
-                    <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Daily Settlement Stock Summary</h2>
-                    <p className="text-slate-600 dark:text-[#94a3b8] mb-6">Ref-wise breakdown of Sold Qty, Unsold Qty, Free Qty, and Return/Expired Qty over a date period.</p>
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Daily Settlement Sold Qty Report</h2>
+                    <p className="text-slate-600 dark:text-[#94a3b8] mb-6">Ref-wise Sold Qty breakdown with dates displayed horizontally across the selected period.</p>
                     <button 
                         onClick={() => setShowDateModal('daily-settlement-summary')}
                         className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-teal-500/20">
+                        Generate PDF Report
+                    </button>
+                </div>
+
+                <div className="bg-white dark:bg-[#1e293b] p-8 rounded-3xl border border-slate-300 dark:border-[#334155] hover:border-lime-500/30 transition-all group">
+                    <div className="w-14 h-14 bg-lime-600/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                        <Package className="w-7 h-7 text-lime-600 dark:text-lime-400" />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">Raw Material Usage Report</h2>
+                    <p className="text-slate-600 dark:text-[#94a3b8] mb-6">Summary of raw materials consumed in production, quantities used, and total costs across a date range.</p>
+                    <button 
+                        onClick={() => setShowDateModal('raw-material-usage')}
+                        className="px-6 py-3 bg-lime-600 hover:bg-lime-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-lime-500/20">
                         Generate PDF Report
                     </button>
                 </div>
@@ -385,6 +398,41 @@ const Reports = () => {
                                 </div>
                             )}
 
+                            {showDateModal === 'raw-material-usage' && (
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Filter by Category</label>
+                                        <select
+                                            value={dateRange.categoryId}
+                                            onChange={(e) => setDateRange(prev => ({ ...prev, categoryId: e.target.value }))}
+                                            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition-all appearance-none"
+                                        >
+                                            <option value="">All Categories</option>
+                                            {categoriesList.map(c => (
+                                                <option key={c.CAT_ID} value={c.CAT_ID}>
+                                                    {c.CAT_NAME}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Filter by Material</label>
+                                        <select
+                                            value={dateRange.materialId}
+                                            onChange={(e) => setDateRange(prev => ({ ...prev, materialId: e.target.value }))}
+                                            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition-all appearance-none"
+                                        >
+                                            <option value="">All Materials</option>
+                                            {rawMaterialsList.map(rm => (
+                                                <option key={rm.RM_ID} value={rm.RM_ID}>
+                                                    {rm.RM_NAME}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
+
                             {showDateModal === 'raw-materials' && (
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
@@ -472,6 +520,10 @@ const Reports = () => {
                                     }
                                     if (showDateModal === 'supplier-stock') {
                                         if (dateRange.supplierId) params.append('supplierId', dateRange.supplierId);
+                                        if (dateRange.materialId) params.append('materialId', dateRange.materialId);
+                                    }
+                                    if (showDateModal === 'raw-material-usage') {
+                                        if (dateRange.categoryId) params.append('categoryId', dateRange.categoryId);
                                         if (dateRange.materialId) params.append('materialId', dateRange.materialId);
                                     }
                                     window.open(`${REPORTS_URL}/${showDateModal}?${params.toString()}`, '_blank');
