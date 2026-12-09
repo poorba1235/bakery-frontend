@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowDownRight, ArrowUpRight, BarChart, DollarSign, ShieldAlert, ShoppingBag, TrendingUp, Calendar, X, Package, Users, Receipt } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, BarChart, DollarSign, ShieldAlert, ShoppingBag, TrendingUp, Calendar, X, Package, Users, Receipt, Search, ChevronDown } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
 import api, { REPORTS_URL } from '../services/api';
@@ -11,6 +11,8 @@ const Reports = () => {
 
     const [showDateModal, setShowDateModal] = useState(false);
     const [dateRange, setDateRange] = useState({ from: '', to: '', productId: '', shopId: '', srId: '', shopType: 'all', supplierId: '', materialId: '', categoryId: '', stockStatus: '' });
+    const [shopSearch, setShopSearch] = useState('');
+    const [shopDropdownOpen, setShopDropdownOpen] = useState(false);
     const [productsList, setProductsList] = useState([]);
     const [customersList, setCustomersList] = useState([]);
     const [salesRepsList, setSalesRepsList] = useState([]);
@@ -312,20 +314,80 @@ const Reports = () => {
 
                             {showDateModal === 'shop-sales' && (
                                 <div className="grid grid-cols-2 gap-4">
-                                    <div>
+                                    <div className="relative">
                                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Filter by Shop</label>
-                                        <select
-                                            value={dateRange.shopId}
-                                            onChange={(e) => setDateRange(prev => ({ ...prev, shopId: e.target.value }))}
-                                            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition-all appearance-none"
-                                        >
-                                            <option value="">All Shops</option>
-                                            {customersList.map(c => (
-                                                <option key={c.C_ID} value={c.C_ID}>
-                                                    {c.C_NAME}
-                                                </option>
-                                            ))}
-                                        </select>
+                                        <div className="relative">
+                                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                                            <input
+                                                type="text"
+                                                placeholder="All Shops (type to search...)"
+                                                value={shopDropdownOpen
+                                                    ? shopSearch
+                                                    : (customersList.find(c => String(c.C_ID) === String(dateRange.shopId))?.C_NAME || '')}
+                                                onFocus={() => {
+                                                    setShopSearch('');
+                                                    setShopDropdownOpen(true);
+                                                }}
+                                                onBlur={() => setTimeout(() => setShopDropdownOpen(false), 150)}
+                                                onChange={(e) => {
+                                                    setShopSearch(e.target.value);
+                                                    setShopDropdownOpen(true);
+                                                }}
+                                                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-8 py-3 text-slate-800 dark:text-slate-200 outline-none focus:border-emerald-500 transition-all"
+                                            />
+                                            {dateRange.shopId ? (
+                                                <button
+                                                    type="button"
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        setDateRange(prev => ({ ...prev, shopId: '' }));
+                                                        setShopSearch('');
+                                                    }}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                                                    title="Clear shop filter"
+                                                >
+                                                    <X className="w-4 h-4" />
+                                                </button>
+                                            ) : (
+                                                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                                            )}
+                                        </div>
+                                        {shopDropdownOpen && (
+                                            <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl">
+                                                <button
+                                                    type="button"
+                                                    onMouseDown={(e) => {
+                                                        e.preventDefault();
+                                                        setDateRange(prev => ({ ...prev, shopId: '' }));
+                                                        setShopSearch('');
+                                                        setShopDropdownOpen(false);
+                                                    }}
+                                                    className={`w-full text-left px-4 py-2.5 text-sm hover:bg-emerald-50 dark:hover:bg-slate-700 transition-colors ${!dateRange.shopId ? 'font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-200'}`}
+                                                >
+                                                    All Shops
+                                                </button>
+                                                {customersList
+                                                    .filter(c => !shopSearch.trim() || (c.C_NAME || '').toLowerCase().includes(shopSearch.toLowerCase()))
+                                                    .map(c => (
+                                                        <button
+                                                            key={c.C_ID}
+                                                            type="button"
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                setDateRange(prev => ({ ...prev, shopId: String(c.C_ID) }));
+                                                                setShopSearch('');
+                                                                setShopDropdownOpen(false);
+                                                            }}
+                                                            className={`w-full text-left px-4 py-2.5 text-sm hover:bg-emerald-50 dark:hover:bg-slate-700 transition-colors ${String(dateRange.shopId) === String(c.C_ID) ? 'font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-slate-700/50' : 'text-slate-700 dark:text-slate-200'}`}
+                                                        >
+                                                            {c.C_NAME}
+                                                        </button>
+                                                    ))}
+                                                {customersList.filter(c => !shopSearch.trim() || (c.C_NAME || '').toLowerCase().includes(shopSearch.toLowerCase())).length === 0 && (
+                                                    <div className="px-4 py-3 text-sm text-slate-400 text-center">No matching shops</div>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
                                         <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">Filter by Sales Rep</label>
