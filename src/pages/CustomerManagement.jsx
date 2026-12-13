@@ -88,8 +88,11 @@ const CustomerManagement = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.C_NAME || !formData.SR_ID) {
-            showNotification('Name and Sales Rep are required', 'error');
+        if (!formData.C_NAME || !formData.SR_ID || (!editingCustomer && !formData.ROUTE_ID)) {
+            showNotification(
+                editingCustomer ? 'Name and Sales Rep are required' : 'Name, Sales Rep, and Route are required',
+                'error'
+            );
             return;
         }
 
@@ -432,8 +435,10 @@ const CustomerManagement = () => {
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Assigned Route (Optional)</label>
-                                    <select value={formData.ROUTE_ID || ''} onChange={e => setFormData({ ...formData, ROUTE_ID: e.target.value })} className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2 px-3 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
+                                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+                                        Assigned Route {!editingCustomer ? '*' : '(Optional)'}
+                                    </label>
+                                    <select required={!editingCustomer} value={formData.ROUTE_ID || ''} onChange={e => setFormData({ ...formData, ROUTE_ID: e.target.value })} className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-[#334155] rounded-xl py-2 px-3 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500">
                                         <option value="">Select Route...</option>
                                         {routes.map(rt => (
                                             <option key={rt.RT_ID} value={rt.RT_ID}>{rt.RT_NAME} {rt.RT_CODE ? `(${rt.RT_CODE})` : ''}</option>
