@@ -1870,7 +1870,16 @@ const OrderManagement = () => {
                                                                 </div>
                                                             </div>
                                                         </div>
-                                                        <div className="flex items-center gap-3">
+                                                        <div className="flex flex-wrap items-center gap-3">
+                                                            {parseInt(viewingOrder.OR_STATUS) === 2 && (() => {
+                                                                const batchRem = Number(detail.available_stock_qty ?? 0);
+                                                                return (
+                                                                    <div className={`px-4 py-2 rounded-2xl border text-[10px] font-black uppercase tracking-widest flex items-center space-x-2 ${batchRem > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-amber-50 border-amber-200 text-amber-600'}`}>
+                                                                        <div className={`w-1.5 h-1.5 rounded-full ${batchRem > 0 ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                                                                        <span>{batchRem > 0 ? `Stock Left: ${batchRem} ${detail.OD_UNIT || ''}` : 'Batch Sold Out'}</span>
+                                                                    </div>
+                                                                );
+                                                            })()}
                                                             <div className={`px-4 py-2 rounded-2xl border text-[10px] font-black uppercase tracking-widest flex items-center space-x-2 ${detail.BAG_ISSUED === 1 ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-slate-50 border-slate-200 text-slate-400'}`}>
                                                                 <div className={`w-1.5 h-1.5 rounded-full ${detail.BAG_ISSUED === 1 ? 'bg-indigo-600 animate-pulse' : 'bg-slate-300'}`} />
                                                                 <span>Bag: {detail.BAG_ISSUED === 1 ? 'Issued' : 'Pending'}</span>
@@ -1880,7 +1889,29 @@ const OrderManagement = () => {
 
                                                     {/* Item Pricing Grid */}
                                                     <div className="p-8 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 bg-white dark:bg-transparent">
-                                                        <DetailSubField label="Quantity" value={detail.OD_QTY} icon={<Layers className="w-3.5 h-3.5" />} />
+                                                        <DetailSubField label="Ordered Qty" value={`${Number(detail.OD_QTY)} ${detail.OD_UNIT || ''}`} icon={<Layers className="w-3.5 h-3.5" />} />
+                                                        {parseInt(viewingOrder.OR_STATUS) === 2 && (
+                                                            <>
+                                                                <DetailSubField
+                                                                    label="Issued / Sold"
+                                                                    value={`${Math.max(0, Number(detail.OD_QTY) - Number(detail.available_stock_qty ?? 0))} ${detail.OD_UNIT || ''}`}
+                                                                    icon={<ArrowRight className="w-3.5 h-3.5 text-indigo-500" />}
+                                                                    color="blue"
+                                                                />
+                                                                <DetailSubField
+                                                                    label="Batch Remaining"
+                                                                    value={`${Number(detail.available_stock_qty ?? 0)} ${detail.OD_UNIT || ''}`}
+                                                                    icon={<Package className={`w-3.5 h-3.5 ${Number(detail.available_stock_qty ?? 0) > 0 ? 'text-emerald-600' : 'text-amber-500'}`} />}
+                                                                    color={Number(detail.available_stock_qty ?? 0) > 0 ? 'emerald' : 'amber'}
+                                                                />
+                                                                <DetailSubField
+                                                                    label="Total Product Stock"
+                                                                    value={`${Number(detail.total_available_stock ?? 0)} ${detail.OD_UNIT || ''}`}
+                                                                    icon={<Package className="w-3.5 h-3.5 text-blue-600" />}
+                                                                    color="blue"
+                                                                />
+                                                            </>
+                                                        )}
 
                                                         {/* Revenue Totals */}
                                                         <DetailSubField label="Retail Total" value={`LKR ${formatPrice(detail.OD_TOTAL_SALE)}`} icon={<DollarSign className="w-3.5 h-3.5 text-blue-600" />} color="blue" />
